@@ -1,0 +1,52 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TarkovDir>G:\SPT</TarkovDir>
+	</PropertyGroup>
+	<PropertyGroup>
+		<TargetFramework>net481</TargetFramework>
+		<LangVersion>preview</LangVersion>
+		<OutputPath>$(TarkovDir)\BepInEx\plugins\OrionsMods\$(AssemblyName)</OutputPath>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+		<Nullable>enable</Nullable>
+		<DebugType>embedded</DebugType>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="BepInEx.BaseLib" Version="5.4.21" />
+		<PackageReference Include="BepInEx.Core" Version="5.4.21" />
+	</ItemGroup>
+	<ItemGroup>
+		<Reference Include="Assembly-CSharp">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="Comfort">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="Comfort.Unity">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\Comfort.Unity.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="Fika.Core">
+			<HintPath>$(TarkovDir)\BepInEx\plugins\Fika\Fika.Core.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="Sirenix.Serialization">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="UnityEngine">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="UnityEngine.CoreModule">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+		<Reference Include="UnityEngine.UI">
+			<HintPath>$(TarkovDir)\EscapeFromTarkov_Data\Managed\UnityEngine.UI.dll</HintPath>
+			<Private>False</Private>
+		</Reference>
+	</ItemGroup>
+</Project>
