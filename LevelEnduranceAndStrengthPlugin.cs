@@ -1,7 +1,9 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using BepInEx;
+using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using EFT;
@@ -11,19 +13,37 @@ using UnityEngine;
 namespace LevelEnduranceAndStrength;
 
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+[BepInDependency("com.cj.SkillsExtended", BepInDependency.DependencyFlags.SoftDependency)]
 public class LevelEnduranceAndStrengthPlugin : BaseUnityPlugin
 {
 	public const string PluginGuid = "xyz.nekogaming.orion.tarkov.levelenduranceandstrength";
 	public const string PluginName = "Level Endurance and Strength";
-	public const string PluginVersion = "1.0.0";
+	public const string PluginVersion = "1.0.1";
 	internal static ManualLogSource PluginLogger = null!;
+
+	internal static Type? SkillsExtendedType;
+
+	internal static readonly Harmony harmony = new(PluginGuid);
 
 	public void Awake()
 	{
 		PluginLogger = Logger;
 		SetupConfig();
-		Harmony harmony = new(PluginGuid);
-		harmony.PatchAll();
+		harmony.PatchAll(typeof(EndurancePatches));
+		harmony.PatchAll(typeof(StrengthPatches));
+	}
+
+	public void Start()
+	{
+		foreach ((_, PluginInfo value) in Chainloader.PluginInfos)
+		{
+			BepInPlugin metadata = value.Metadata;
+			if (!metadata.GUID.Equals("com.cj.SkillsExtended")) continue;
+			SkillsExtendedType = value.Instance.GetType();
+			harmony.PatchAll(typeof(SkillsExtendedEndurancePatches));
+			harmony.PatchAll(typeof(SkillsExtendedStrengthPatches));
+			return;
+		}
 	}
 
 	private void SetupConfig()
@@ -170,6 +190,105 @@ internal static class StrengthPatches
 {
 	internal static IEnumerable<MethodBase> TargetMethods() =>
 		MethodGetters.MovementActions(nameof(SkillManager.Strength));
+
+	internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
+		ILGenerator ilGenerator)
+	{
+		CodeMatcher codeMatcher = new(instructions, ilGenerator);
+		codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldfld), new CodeMatch(OpCodes.Ldc_R4, 0f));
+		FieldInfo field = (FieldInfo)codeMatcher.Operand;
+		codeMatcher.End();
+		codeMatcher.MatchBack(true, new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(Mathf), nameof(Mathf.Lerp))));
+		codeMatcher.Advance(1);
+		codeMatcher.CreateLabel(out Label label);
+		codeMatcher.Insert(
+			new CodeInstruction(OpCodes.Ldarg_1),
+			new CodeInstruction(OpCodes.Ldfld, field),
+			new CodeInstruction(OpCodes.Ldc_R4, 0.33333334f),
+			new CodeInstruction(OpCodes.Bge, label),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(LevelEnduranceAndStrengthPlugin),
+					nameof(LevelEnduranceAndStrengthPlugin.MinStrength))),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(ConfigEntry<float>), nameof(ConfigEntry<>.Value))),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(LevelEnduranceAndStrengthPlugin),
+					nameof(LevelEnduranceAndStrengthPlugin.MaxStrength))),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(ConfigEntry<float>), nameof(ConfigEntry<>.Value))),
+			new CodeInstruction(OpCodes.Ldarg_1),
+			new CodeInstruction(OpCodes.Ldfld, field),
+			new CodeInstruction(OpCodes.Ldc_R4, 3f),
+			new CodeInstruction(OpCodes.Mul),
+			new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Mathf), nameof(Mathf.Lerp))),
+			new CodeInstruction(OpCodes.Mul)
+		);
+		return codeMatcher.InstructionEnumeration();
+	}
+}
+
+[HarmonyPatch]
+internal static class SkillsExtendedEndurancePatches
+{
+	internal static IEnumerable<MethodBase> TargetMethods()
+	{
+		Type type = LevelEnduranceAndStrengthPlugin.SkillsExtendedType!.Assembly.GetType(
+			"SkillsExtended.Skills.SkillClasses.Physical.EnduranceSkill+EnduranceActions");
+		yield return type.GetMethod("MovementAction", BindingFlags.Public | BindingFlags.Instance)!;
+		yield return type.GetMethod("SprintAction", BindingFlags.Public | BindingFlags.Instance)!;
+	}
+
+	internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
+		ILGenerator ilGenerator)
+	{
+		CodeMatcher codeMatcher = new(instructions, ilGenerator);
+		codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldfld), new CodeMatch(OpCodes.Ldc_R4, 0f));
+		FieldInfo field = (FieldInfo)codeMatcher.Operand;
+		codeMatcher.Advance(1);
+		codeMatcher.Operand = 0.33333334f;
+		codeMatcher.Start();
+		codeMatcher.End();
+		codeMatcher.MatchBack(true, new CodeMatch(OpCodes.Mul));
+		codeMatcher.Advance(1);
+		codeMatcher.CreateLabel(out Label label);
+		codeMatcher.Insert(
+			new CodeInstruction(OpCodes.Ldarg_1),
+			new CodeInstruction(OpCodes.Ldfld, field),
+			new CodeInstruction(OpCodes.Ldc_R4, 0f),
+			new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Mathf), nameof(Mathf.Approximately))),
+			new CodeInstruction(OpCodes.Brtrue, label),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(LevelEnduranceAndStrengthPlugin),
+					nameof(LevelEnduranceAndStrengthPlugin.MinEndurance))),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(ConfigEntry<float>), nameof(ConfigEntry<>.Value))),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(LevelEnduranceAndStrengthPlugin),
+					nameof(LevelEnduranceAndStrengthPlugin.MaxEndurance))),
+			new CodeInstruction(OpCodes.Call,
+				AccessTools.PropertyGetter(typeof(ConfigEntry<float>), nameof(ConfigEntry<>.Value))),
+			new CodeInstruction(OpCodes.Ldarg_1),
+			new CodeInstruction(OpCodes.Ldfld, field),
+			new CodeInstruction(OpCodes.Ldc_R4, 3f),
+			new CodeInstruction(OpCodes.Mul),
+			new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Mathf), nameof(Mathf.Lerp))),
+			new CodeInstruction(OpCodes.Mul)
+		);
+		return codeMatcher.InstructionEnumeration();
+	}
+}
+
+[HarmonyPatch]
+internal static class SkillsExtendedStrengthPatches
+{
+	internal static IEnumerable<MethodBase> TargetMethods()
+	{
+		Type type = LevelEnduranceAndStrengthPlugin.SkillsExtendedType!.Assembly.GetType(
+			"SkillsExtended.Skills.SkillClasses.Physical.StrengthSkill+StrengthActions");
+		
+		yield return type!.GetMethod("MovementAction", BindingFlags.Public | BindingFlags.Instance)!;
+		yield return type.GetMethod("SprintAction", BindingFlags.Public | BindingFlags.Instance)!;
+	}
 
 	internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
 		ILGenerator ilGenerator)
