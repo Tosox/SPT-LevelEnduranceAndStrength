@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <Product>Level Endurance and Strength</Product>
+    <Version>2.0.0</Version>
+    <Authors>Tosox</Authors>
+    <Company>https://github.com/Tosox/SPT-LevelEnduranceAndStrength</Company>
+    <Copyright>Copyright © Orion 2025, Tosox 2026</Copyright>
+    <ModFolder>LevelEnduranceAndStrength</ModFolder>
+    <ModGuid>xyz.nekogaming.orion.tarkov.levelenduranceandstrength</ModGuid>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+  </PropertyGroup>
+  <Import Project="Directory.Build.local.props" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.local.props')" />
+</Project>
