@@ -6,8 +6,8 @@ using System.Linq;
 
 namespace LevelEnduranceAndStrength
 {
-    [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    [BepInDependency("com.sptushonka.core")]
+    [BepInPlugin(ModInfo.ModGuid, ModInfo.Name, ModInfo.Version)]
+    [BepInDependency("com.sptushonka.core", "~5.0.0")]
     [BepInDependency(SkillsExtended.PluginGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BasePlugin
     {

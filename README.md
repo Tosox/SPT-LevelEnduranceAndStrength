@@ -33,18 +33,6 @@ If you're running Player Encumbrance Bar, this corresponds to the yellow section
 * Copy the `BepInEx` folder into your SPT folder
 * Start the game
 
-This version needs SPT 5.0. The game runs on IL2CPP there, so it does not load on SPT 4.x. 2.0.0 is the last version for SPT 4.1.
-
-## 🔨 Building
-
-Needs the .NET 10 SDK and an SPT 5.0 install that has been started once, so that BepInEx has generated `BepInEx\interop`.
-
-```
-dotnet build -c Release -p:TarkovDir="<SPT folder with EscapeFromTarkov.exe>"
-```
-
-Every build packs `LevelEnduranceAndStrength.zip` in the repository folder. Add `-p:DeployToGame=true` to also copy the mod into the SPT folder. Without `TarkovDir`, an `SPT 5` folder two levels above the repository is used.
-
 ## 📝 Changelog
 
 You can check out the latest changes in [`CHANGELOG.md`](CHANGELOG.md).
@@ -55,4 +43,4 @@ You can check out the latest changes in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## 📄 License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+Distributed under the MIT License. See [`LICENSE`](LICENSE) for more information.

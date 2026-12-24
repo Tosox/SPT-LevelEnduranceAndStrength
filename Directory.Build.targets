@@ -1,11 +1,28 @@
 <Project>
-  <PropertyGroup>
-    <_SPTFound Condition="Exists('$(SPTPath)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll')">true</_SPTFound>
-  </PropertyGroup>
+  <Target Name="GenerateModInfo" BeforeTargets="BeforeCompile;CoreCompile">
+    <PropertyGroup>
+      <_ModInfoPath>$(IntermediateOutputPath)ModInfo.g.cs</_ModInfoPath>
+      <_ModInfoText><![CDATA[
+namespace $(RootNamespace)
+{
+    internal static class ModInfo
+    {
+        public const string ModGuid = "$(ModGuid)"%3B
+        public const string Name = "$(Product)"%3B
+        public const string Author = "$(Authors)"%3B
+        public const string Version = "$(Version)"%3B
+        public const string Url = "$(Company)"%3B
+    }
+}
+]]></_ModInfoText>
+    </PropertyGroup>
 
-  <Target Name="CheckSPTPath" AfterTargets="Build" Condition="'$(_SPTFound)' != 'true'">
-    <Message Importance="high" Condition="'$(SPTPath)' == ''" Text="No SPTPath set, skipping the deploy. Copy Directory.Build.local.props.example to Directory.Build.local.props to deploy to SPT." />
-    <Warning Condition="'$(SPTPath)' != ''" Text="SPTPath '$(SPTPath)' is not an SPT installation, skipping the deploy. Fix it in Directory.Build.local.props." />
+    <WriteLinesToFile File="$(_ModInfoPath)" Lines="$(_ModInfoText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+    <ItemGroup>
+      <Compile Include="$(_ModInfoPath)" />
+      <FileWrites Include="$(_ModInfoPath)" />
+    </ItemGroup>
   </Target>
 
   <Target Name="_ResolveModLayout">
@@ -20,25 +37,16 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="DeployToSPT" AfterTargets="Build" DependsOnTargets="_ResolveModLayout" Condition="'$(_SPTFound)' == 'true'">
+  <Target Name="Deploy" DependsOnTargets="Build;_ResolveModLayout">
+    <Error Condition="!Exists('$(SPTPath)\BepInEx\interop\Assembly-CSharp.dll')" Text="SPTPath '$(SPTPath)' is not an SPT 5.0 installation that was started once. Set it in Directory.Build.local.props." />
+
     <PropertyGroup>
       <_ModDir>$([MSBuild]::NormalizeDirectory('$(SPTPath)', '$(_ModLayout)'))</_ModDir>
-      <_ScriptsDir>$([MSBuild]::NormalizeDirectory('$(SPTPath)', 'BepInEx', 'scripts'))</_ScriptsDir>
-      <_UseScripts Condition="'$(UseScriptEngine)' == 'true' And '$(_IsServerMod)' != 'true'">true</_UseScripts>
-      <_DllDir>$(_ModDir)</_DllDir>
-      <_DllDir Condition="'$(_UseScripts)' == 'true'">$(_ScriptsDir)</_DllDir>
     </PropertyGroup>
 
-    <ItemGroup>
-      <_DeployFiles Include="$(TargetPath)" />
-      <_DeployFiles Include="$(TargetDir)$(TargetName).pdb" Condition="'$(_UseScripts)' == 'true' And Exists('$(TargetDir)$(TargetName).pdb')" />
-      <_StaleFiles Include="$(_ModDir)$(TargetName).dll;$(_ModDir)$(TargetName).pdb" Condition="'$(_UseScripts)' == 'true'" />
-      <_StaleFiles Include="$(_ScriptsDir)$(TargetName).dll;$(_ScriptsDir)$(TargetName).pdb" Condition="'$(_UseScripts)' != 'true' And '$(_IsServerMod)' != 'true'" />
-    </ItemGroup>
-
-    <Delete Files="@(_StaleFiles)" ContinueOnError="WarnAndContinue" />
-    <Copy SourceFiles="@(_DeployFiles)" DestinationFolder="$(_DllDir)" ContinueOnError="WarnAndContinue" />
-    <Copy SourceFiles="@(_ModAssets)" DestinationFiles="@(_ModAssets->'$(_ModDir)%(RecursiveDir)%(Filename)%(Extension)')" ContinueOnError="WarnAndContinue" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(_ModDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_ModAssets)" DestinationFiles="@(_ModAssets->'$(_ModDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) to $(_ModDir)" />
   </Target>
 
   <Target Name="StageRelease" AfterTargets="Build" DependsOnTargets="_ResolveModLayout" Condition="'$(Configuration)' == 'Release'">
