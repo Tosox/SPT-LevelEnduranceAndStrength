@@ -1,33 +1,30 @@
 using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using LevelEnduranceAndStrength.Compatibility;
 using LevelEnduranceAndStrength.Configuration;
 using LevelEnduranceAndStrength.Patches;
-using SPT.Reflection.Patching;
 
 namespace LevelEnduranceAndStrength
 {
-    [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    public class Plugin : BaseUnityPlugin
+    [BepInPlugin(ModInfo.ModGuid, ModInfo.Name, ModInfo.Version)]
+    [BepInDependency("com.cj.skillsextended", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("com.sptushonka.core", "~5.0.0")]
+    public class Plugin : BasePlugin
     {
-        private readonly ModulePatch[] _patches =
-        [
-            new MovementActionFactorPatch(),
-            new SkillConstructorPatch()
-        ];
+        internal static new ManualLogSource Log { get; private set; }
 
-        internal void Awake()
+        public override void Load()
         {
+            Log = base.Log;
             Settings.Init(Config);
 
-            foreach (var patch in _patches)
-                patch.Enable();
+            MovementSkillPatches.Enable();
 
-            Logger.LogInfo("Plugin loaded successfully");
-        }
+            if (IL2CPPChainloader.Instance.Plugins.TryGetValue("com.cj.skillsextended", out var skillsExtended))
+                SkillsExtended.Init(skillsExtended);
 
-        internal void OnDestroy()
-        {
-            foreach (var patch in _patches)
-                patch.Disable();
+            Log.LogInfo("Plugin loaded successfully");
         }
     }
 }

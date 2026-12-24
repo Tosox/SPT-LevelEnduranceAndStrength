@@ -1,24 +1,34 @@
+using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
 using HarmonyLib;
 using LevelEnduranceAndStrength.Configuration;
-using SPT.Reflection.Patching;
-using System;
+using SPTushonka.Reflection.Patching;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using UnityEngine;
-using MovementDependency = EFT.SkillManager.SkillDependency<EFT.SkillManager.MovementParams>;
 using MovementParams = EFT.SkillManager.MovementParams;
+using PhysicalSkillGains = EFT.SkillManager.__c__DisplayClass140_0;
 
 namespace LevelEnduranceAndStrength.Patches
 {
-    internal class MovementGainScaler(MovementDependency source, Func<MovementParams, float> condition)
+    internal static class MovementSkillPatches
     {
-        internal static readonly ConditionalWeakTable<SkillManager.SkillAction, MovementGainScaler> Registry = [];
+        internal static void Enable()
+        {
+            new EnduranceGainPatch(Resolve(nameof(PhysicalSkillGains._CreatePhysical_b__0))).Enable(); // Sprint
+            new EnduranceGainPatch(Resolve(nameof(PhysicalSkillGains._CreatePhysical_b__1))).Enable(); // Movement
+            new StrengthGainPatch(Resolve(nameof(PhysicalSkillGains._CreatePhysical_b__2))).Enable(); // Sprint
+            new StrengthGainPatch(Resolve(nameof(PhysicalSkillGains._CreatePhysical_b__3))).Enable(); // Movement
+        }
 
-        internal readonly MovementDependency Source = source;
-        internal ESkillId? Skill;
+        private static MethodInfo Resolve(string method)
+        {
+            return AccessTools.Method(typeof(PhysicalSkillGains), method);
+        }
+    }
 
+    internal static class MovementGainScaler
+    {
         // Overweight runs 0..1 across BaseOverweightLimits and yellow ends where WalkOverweightLimits starts.
         // Carry weight modifiers scale both limits equally, so this fraction is the same for every player.
         private static float YellowEnd
@@ -31,78 +41,57 @@ namespace LevelEnduranceAndStrength.Patches
             }
         }
 
-        internal float Evaluate(MovementParams movement)
+        internal static bool TryGetYellowRate(float overweight, ConfigEntry<float> start, ConfigEntry<float> end, out float rate)
         {
-            var overweight = movement.Overweight;
-            if (Skill == null || overweight <= 0f)
-                return condition(movement);
+            rate = 0f;
+            if (overweight <= 0f)
+                return false;
 
             var yellowEnd = YellowEnd;
             if (overweight > yellowEnd)
-                return condition(movement);
+                return false;
 
-            var t = overweight / yellowEnd;
-            switch (Skill)
-            {
-                case ESkillId.Endurance:
-                    // Only add gain where none is given, so Skills Extended's "Always Level Endurance" stays untouched
-                    var gain = condition(movement);
-                    if (gain > 0f)
-                        return gain;
-
-                    // Endurance only gains while not overweight, so evaluate it as if we weren't
-                    movement.Overweight = 0f;
-                    return condition(movement) * Mathf.Lerp(Settings.EnduranceStart.Value, Settings.EnduranceEnd.Value, t);
-                case ESkillId.Strength:
-                    return condition(movement) * Mathf.Lerp(Settings.StrengthStart.Value, Settings.StrengthEnd.Value, t);
-                default:
-                    return condition(movement);
-            }
+            rate = Mathf.Lerp(start.Value, end.Value, overweight / yellowEnd);
+            return true;
         }
     }
 
-    internal class MovementActionFactorPatch : ModulePatch
+    internal class EnduranceGainPatch(MethodBase target) : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(MovementDependency), nameof(MovementDependency.Factor), [typeof(Func<MovementParams, float>)]);
-        }
-
-        [PatchPrefix]
-        public static void Prefix(MovementDependency __instance, ref Func<MovementParams, float> condition, out MovementGainScaler __state)
-        {
-            __state = new MovementGainScaler(__instance, condition);
-            condition = __state.Evaluate;
+            return target;
         }
 
         [PatchPostfix]
-        public static void Postfix(SkillManager.SkillAction __result, MovementGainScaler __state)
+        public static void Postfix(object __instance, MethodBase __originalMethod, MovementParams movement, ref float __result)
         {
-            MovementGainScaler.Registry.Add(__result, __state);
-        }
-    }
-
-    internal class SkillConstructorPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return AccessTools.Constructor(typeof(Skill),
-                [typeof(SkillManager), typeof(ESkillId), typeof(ESkillClass), typeof(SkillManager.SkillAction[]), typeof(SkillManager.Buff[])]);
-        }
-
-        // Postfix so we see the final actions, including ones Skills Extended swaps in from its own prefix
-        [PatchPostfix]
-        public static void Postfix(SkillManager skillManager, ESkillId id, SkillManager.SkillAction[] actions)
-        {
-            if (id != ESkillId.Endurance && id != ESkillId.Strength)
+            // Only add gain where none is given, so Skills Extended's "Always Level Endurance" stays untouched
+            if (__result > 0f)
                 return;
 
-            foreach (var action in actions)
-            {
-                if (MovementGainScaler.Registry.TryGetValue(action, out var scaler)
-                    && (scaler.Source == skillManager.SprintAction || scaler.Source == skillManager.MovementAction))
-                    scaler.Skill = id;
-            }
+            if (!MovementGainScaler.TryGetYellowRate(movement.Overweight, Settings.EnduranceStart, Settings.EnduranceEnd, out var rate))
+                return;
+
+            // Endurance only gains while not overweight, so evaluate it as if we weren't.
+            // This runs the postfix again, which then does nothing.
+            movement.Overweight = 0f;
+            __result = (float)__originalMethod.Invoke(__instance, [movement]) * rate;
+        }
+    }
+
+    internal class StrengthGainPatch(MethodBase target) : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return target;
+        }
+
+        [PatchPostfix]
+        public static void Postfix(MovementParams movement, ref float __result)
+        {
+            if (MovementGainScaler.TryGetYellowRate(movement.Overweight, Settings.StrengthStart, Settings.StrengthEnd, out var rate))
+                __result *= rate;
         }
     }
 }

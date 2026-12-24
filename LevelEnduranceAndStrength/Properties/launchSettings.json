@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Deploy to SPT": {
+      "commandName": "Executable",
+      "executablePath": "cmd.exe",
+      "commandLineArgs": "/c dotnet build -t:Deploy -c $(Configuration) || pause",
+      "workingDirectory": "$(ProjectDir).."
+    }
+  }
+}
