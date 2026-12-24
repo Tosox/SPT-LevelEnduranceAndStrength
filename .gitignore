@@ -431,3 +431,6 @@ FodyWeavers.xsd
 Release/
 Directory.Build.local.props
 dist/
+
+# Zip packed by the build
+/LevelEnduranceAndStrength.zip
