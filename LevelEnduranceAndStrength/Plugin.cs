@@ -1,50 +1,30 @@
 using BepInEx;
+using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using LevelEnduranceAndStrength.Compatibility;
 using LevelEnduranceAndStrength.Configuration;
 using LevelEnduranceAndStrength.Patches;
-using System.Linq;
 
 namespace LevelEnduranceAndStrength
 {
     [BepInPlugin(ModInfo.ModGuid, ModInfo.Name, ModInfo.Version)]
+    [BepInDependency("com.cj.skillsextended", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.sptushonka.core", "~5.0.0")]
-    [BepInDependency(SkillsExtended.PluginGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BasePlugin
     {
+        internal static new ManualLogSource Log { get; private set; }
+
         public override void Load()
         {
+            Log = base.Log;
             Settings.Init(Config);
 
-            foreach (var target in EnduranceGainPatch.GameTargets)
-                new EnduranceGainPatch(target).Enable();
+            MovementSkillPatches.Enable();
 
-            foreach (var target in StrengthGainPatch.GameTargets)
-                new StrengthGainPatch(target).Enable();
-
-            PatchSkillsExtended();
+            if (IL2CPPChainloader.Instance.Plugins.TryGetValue("com.cj.skillsextended", out var skillsExtended))
+                SkillsExtended.Init(skillsExtended);
 
             Log.LogInfo("Plugin loaded successfully");
-        }
-
-        private void PatchSkillsExtended()
-        {
-            if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(SkillsExtended.PluginGuid, out var info) || info.Instance == null)
-                return;
-
-            var assembly = info.Instance.GetType().Assembly;
-            var endurance = SkillsExtended.GetEnduranceTargets(assembly).ToArray();
-            var strength = SkillsExtended.GetStrengthTargets(assembly).ToArray();
-            if (endurance.Contains(null) || strength.Contains(null))
-            {
-                Log.LogWarning($"Skills Extended {info.Metadata.Version} is not supported, its Endurance and Strength gains stay unchanged");
-                return;
-            }
-
-            foreach (var target in endurance)
-                new EnduranceGainPatch(target).Enable();
-
-            foreach (var target in strength)
-                new StrengthGainPatch(target).Enable();
         }
     }
 }
